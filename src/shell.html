@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LMD Research Observatory</title>
+<meta name="claude:search" content="An interactive research workstation for leptomeningeal disease. Simulate cancer spreading along the brain and spine and treating it with pills, intrathecal drugs, antibodies, immunotherapy or radiation, see why each treatment fails, and test possible fixes. Includes a drug journey explorer, a failure-mode table, a rotatable 3D atlas, model fitting, an evidence notebook and a research assistant. Radiology reading-room look with cyan CSF and magenta deposits.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* VOICE work: a neuro-oncology reading room crossed with a lab notebook; precise, dense, quiet
+   IDEA a PACS workstation: one study open, linked panes, three clocks, every pixel traceable to a source
+   PICTURE a rotatable brain and spine with CSF spaces, deposits and sampling sites, sized by the observation clock
+   COLOUR film-black or white ground, bone ink, CSF cyan, gadolinium magenta for enhancement, gold for sampling and pins
+   TYPE IBM Plex Sans for text, IBM Plex Mono for identifiers and numbers in code
+   LAYOUT desktop: rail, workspace, assistant; tablet and phone: tabs over a stacked workspace, assistant as a sheet */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#090c11);--panel:light-dark(#f2f4f7,#10161e);--panel2:light-dark(#e7ebf0,#172029);--ink:light-dark(#0d131a,#e6ecf2);--mute:light-dark(#4f5d6c,#94a2b3);--line:light-dark(#d4dbe3,#24303d);--csf:light-dark(#08788b,#54d2e4);--gad:light-dark(#c0175a,#ff5f98);--gold:light-dark(#8a6200,#e2b649);--ok:light-dark(#17774a,#4cc38a);--bad:light-dark(#b3261e,#ff7066);--m2:light-dark(#b35a00,#f2994a);--m4:light-dark(#3f55d6,#8b9cff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.1;letter-spacing:-.01em;margin:0;text-wrap:balance}
+h2{font-size:22px;font-weight:600}h3{font-size:16px;font-weight:600}
+code,.mono{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:13px;overflow-wrap:anywhere}
+a{color:var(--csf)}button,input,select,textarea{font:inherit;color:inherit}
+.scroll,pre{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 22px;padding:10px max(16px,2vw);border-bottom:1px solid var(--line);background:var(--bg);position:relative;z-index:5}
+.brand{display:flex;align-items:center;gap:10px;margin-right:auto}
+.brand svg{flex:none}
+.brand h1{font-size:19px;font-weight:600}
+.brand p{margin:0;font-size:13px;color:var(--mute)}
+.clocks{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center}
+.clock output{min-width:4.6em}
+.clock{display:grid;grid-template-columns:auto 104px auto;align-items:center;gap:8px;font-size:13px}
+.clock label{color:var(--mute);white-space:nowrap}
+.clock output{font-family:"IBM Plex Mono",monospace;font-size:13px;white-space:nowrap;min-width:5.5em}
+input[type=range]{appearance:none;height:28px;background:transparent;width:100%;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:var(--line)}
+input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:var(--line)}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:18px;height:18px;border-radius:50%;background:var(--ink);margin-top:-7px;border:3px solid var(--bg);box-shadow:0 0 0 1px var(--line)}
+input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--ink);border:3px solid var(--bg)}
+input[type=range]:focus-visible{outline:2px solid var(--csf);outline-offset:2px}
+.btn{display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:6px 14px;border-radius:6px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-size:14px;white-space:nowrap}
+.btn:hover{border-color:var(--mute)}.btn:active{transform:translateY(1px)}
+.btn:focus-visible,.tab:focus-visible,.chip:focus-visible{outline:2px solid var(--csf);outline-offset:2px}
+.btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn.sm{min-height:32px;padding:3px 10px;font-size:13px}
+.chip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:999px;padding:1px 9px;font-size:12.5px;background:var(--panel);cursor:pointer;white-space:nowrap;font-family:"IBM Plex Mono",monospace;color:var(--ink)}
+.chip.s{border-color:color-mix(in srgb,var(--csf) 55%,var(--line))}
+.chip.f{border-style:dashed;border-color:var(--gad)}
+.chip.h{border-color:color-mix(in srgb,var(--gold) 60%,var(--line))}
+.fict{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;padding:2px 9px;border-radius:4px;border:1px dashed var(--gad);color:var(--gad);background:repeating-linear-gradient(135deg,transparent 0 6px,color-mix(in srgb,var(--gad) 9%,transparent) 6px 8px);white-space:nowrap}
+.pubd{display:inline-flex;font-size:12.5px;padding:2px 9px;border-radius:4px;border:1px solid var(--csf);color:var(--csf);white-space:nowrap}
+.askbtn{display:none}
+@media(max-width:1099px){.askbtn{display:inline-flex}}
+</style>
+<header class="top">
+  <div class="brand">
+    <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><ellipse cx="17" cy="11" rx="10" ry="8" fill="none" stroke="var(--ink)" stroke-width="2"/><path d="M17 19 C 15 24, 19 27, 17 33" fill="none" stroke="var(--csf)" stroke-width="3" stroke-linecap="round"/><circle cx="18.6" cy="25.5" r="2.6" fill="var(--gad)"/></svg>
+    <div><h1>LMD Research Observatory</h1><p>Evidence, anatomy and models for leptomeningeal disease</p></div>
+  </div>
+  <div class="clocks" role="group" aria-label="Three clocks">
+    <div class="clock"><label for="cObs">FS-01 day</label><input id="cObs" type="range" min="0" max="140" step="1" value="56"><output id="oObs">day 56</output></div>
+    <div class="clock"><label for="cSim">Simulation</label><input id="cSim" type="range" min="60" max="240" step="10" value="140"><output id="oSim">140 days</output></div>
+    <div class="clock"><label for="cLit">Literature</label><input id="cLit" type="range" min="2019" max="2026" step="1" value="2026"><output id="oLit">to 2026</output></div>
+  </div>
+  <button class="btn sm" id="bExport" type="button">Export investigation</button>
+  <button class="btn sm pri askbtn" id="bAsk" type="button">Assistant</button>
+</header>
+
+<style>
+.shell{display:grid;grid-template-columns:minmax(0,1fr)}
+.rail{display:flex;gap:4px;overflow-x:auto;padding:8px max(16px,2vw);border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:4;scrollbar-width:none}
+.tab{flex:none;display:flex;align-items:center;gap:8px;min-height:40px;padding:6px 12px;border-radius:6px;border:0;background:transparent;cursor:pointer;font-size:14px;color:var(--mute);text-align:left}
+.tab svg{flex:none}
+.tab[aria-selected=true]{background:var(--panel2);color:var(--ink);font-weight:500}
+.tab:hover{color:var(--ink)}
+main{padding:18px max(16px,2vw) 90px}
+.view{display:none}.view.on{display:block}
+.vhead{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:10px 18px;margin-bottom:14px}
+.vhead p{margin:4px 0 0;color:var(--mute);max-width:70ch}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px}
+.muted{color:var(--mute)}.small{font-size:13px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:14px}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th{text-align:left;font-weight:500;color:var(--mute);border-bottom:1px solid var(--line);padding:6px 8px;white-space:nowrap}
+td{border-bottom:1px solid var(--line);padding:6px 8px;vertical-align:top}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pill{display:inline-block;font-size:12px;padding:1px 8px;border-radius:999px;background:var(--panel2);white-space:nowrap}
+.pill.ok{color:var(--ok)}.pill.bad{color:var(--bad)}.pill.warn{color:var(--gold)}
+@media(min-width:1100px){
+ html,body{height:100%}
+ body{display:grid;grid-template-rows:auto minmax(0,1fr)}
+ .shell{grid-template-columns:196px minmax(0,1fr) 400px;min-height:0}
+ .rail{flex-direction:column;position:static;border-bottom:0;border-right:1px solid var(--line);padding:14px 10px;overflow:auto}
+ main{overflow:auto;min-height:0;padding-bottom:40px}
+}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:grid;grid-template-columns:8.5em minmax(0,1fr);gap:8px;border:0;padding:2px 0;text-align:left}.stack td::before{content:attr(data-l);color:var(--mute)}.stack td:empty{display:none}.clock{grid-template-columns:5.6em minmax(0,1fr) auto}.clocks{width:100%}.clock{width:100%}}
+</style>
+<div class="shell">
+<nav class="rail" role="tablist" aria-label="Views" id="rail"></nav>
+<main id="main">
+<style>
+.sp{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:14px}
+.strip{position:relative;height:290px}.strip svg{position:absolute;inset:0;width:100%;height:100%}
+.strip svg text{font-size:12px;fill:var(--mute)}
+.strip svg .big{font-size:26px;fill:var(--ink);font-weight:500}
+.strip svg .lab{fill:var(--ink);paint-order:stroke;stroke:var(--panel);stroke-width:4px}
+.play{display:flex;align-items:center;gap:10px;margin-top:8px}
+.play input{flex:1}
+.play output{font-family:"IBM Plex Mono",monospace;min-width:5.5em;text-align:right}
+.regrow{display:grid;grid-template-columns:minmax(0,1fr) 4.2em 4.2em 38px;gap:6px;align-items:center;margin-top:6px}
+.regrow select,.regrow input,.ctl2 select{min-height:38px;border:1px solid var(--line);border-radius:6px;background:var(--bg);padding:4px 6px;font-size:14px;width:100%}
+.ctl2 label{display:block;font-size:13px;color:var(--mute);margin-top:10px}
+.gantt .g{display:grid;grid-template-columns:8.5em minmax(0,1fr);gap:8px;align-items:center;font-size:12.5px;margin:2px 0}
+.gantt .t{position:relative;height:10px;background:var(--panel2);border-radius:2px}.gantt .t i{position:absolute;top:0;bottom:0;border-radius:2px}
+.cause .r{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 7.5em;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+.cause .t{height:14px;background:var(--panel2);border-radius:2px;position:relative}.cause .t i{position:absolute;left:0;top:0;bottom:0;background:var(--gad);border-radius:2px}
+.fixes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:10px}
+.fix{border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:var(--bg);display:flex;flex-direction:column;gap:6px;font-size:13.5px}
+.fix b{font-weight:600}.fix .d{font-family:"IBM Plex Mono",monospace;font-size:13px}
+.fix .d.good{color:var(--ok)}.fix .d.bad{color:var(--bad)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5em,1fr));gap:10px;margin-bottom:12px}
+.kpi{border-left:3px solid var(--line);padding:2px 10px}.kpi b{display:block;font-size:22px;font-weight:500;white-space:nowrap}.kpi span{font-size:12.5px;color:var(--mute)}
+@media(max-width:999px){.sp{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.cause .r{grid-template-columns:minmax(0,1fr) 6.5em}.cause .r .t{grid-column:1/-1;order:3}}
+</style>
+<section class="view" id="v-spread" aria-labelledby="h-spread">
+  <div class="vhead"><div><h2 id="h-spread">Spread and treat</h2><p id="spFinding">Running the simulation.</p></div><span class="fict" title="Mechanisms are real; magnitudes are illustrative and uncalibrated">Illustrative model, not a patient forecast</span></div>
+  <div class="sp">
+    <div>
+      <div class="panel"><div class="strip"><svg id="spStrip" role="img" aria-label="Neuraxis strip: drug in CSF, deposits and free cells by segment"></svg></div>
+      <div class="play"><button class="btn sm pri" id="spPlay" type="button">Play</button><input type="range" id="spDay" min="0" max="180" step="1" value="0" aria-label="Simulation day"><output id="spDayO">day 0</output></div>
+      <div class="legend" id="spLegend"></div></div>
+    </div>
+    <div class="panel ctl2">
+      <h3>Scenario</h3>
+      <label for="spPreset">Preset</label><select id="spPreset"></select>
+      <label for="spPattern">Starting disease</label><select id="spPattern"></select>
+      <label for="spObs">CSF flow</label><select id="spObs"><option value="none">Normal flow</option><option value="thoracic">Block at mid-thoracic level</option><option value="foramen">Block at the foramen magnum</option></select>
+      <label for="spF0">Resistant subclone at start: <output id="spF0o">1%</output></label><input type="range" id="spF0" min="0" max="0.1" step="0.005" value="0.01">
+      <h3 style="margin-top:14px">Regimen</h3><p class="small muted" style="margin:2px 0">Agent, start day, stop day</p>
+      <div id="spRegimen"></div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px"><button class="btn sm" id="spAdd" type="button">Add agent</button><button class="btn sm" id="spUndo" type="button">Undo</button><button class="btn sm" id="spPinA" type="button">Pin as A</button><button class="btn sm" id="spPinB" type="button">Pin as B</button></div>
+    </div>
+  </div>
+  <div style="height:14px"></div>
+  <div class="kpis" id="spKpis"></div>
+  <div class="charts">
+    <div class="panel"><h3>Tumor burden</h3><div class="fig"><svg id="spBurden" role="img" aria-label="Burden over time"></svg></div><div class="gantt" id="spGantt"></div></div>
+    <div class="panel"><h3>What the lumbar tap sees vs what is there</h3><div class="fig"><svg id="spTap" role="img" aria-label="Lumbar cytology versus deposit burden"></svg></div><p class="small muted">Both relative to day 0. When the lines split, cytology is misleading.</p></div>
+  </div>
+  <div style="height:14px"></div>
+  <div class="charts">
+    <div class="panel"><h3>Where the first drug actually goes</h3><div class="fig"><svg id="spExpo" role="img" aria-label="Drug exposure by site"></svg></div><p class="small muted">Multiples of the concentration that gives half the maximum kill. Below 1, cells barely notice the drug.</p></div>
+    <div class="panel"><h3>Why it fails</h3><p class="small muted" style="margin:2px 0 6px">Each limitation removed in turn. Bars show how much lower the burden would be at the horizon.</p><div class="cause" id="spCause"></div></div>
+  </div>
+  <div style="height:14px"></div>
+  <div class="panel"><h3>Possible fixes, simulated</h3><p class="small muted" style="margin:2px 0 10px">Each fix is run against the same scenario. Research directions, not treatment advice.</p><div class="fixes" id="spFixes"></div></div>
+  <div style="height:14px"></div>
+  <div class="panel"><h3>Pinned comparison</h3><div class="charts"><div class="fig"><svg id="spCmp" role="img" aria-label="Pinned scenarios"></svg></div><div id="spCmpTxt" class="small"></div></div></div>
+</section>
+
+<style>
+.drugs{display:grid;grid-template-columns:260px minmax(0,1fr);gap:14px}
+.dlist{display:flex;flex-direction:column;gap:6px}
+.dlist button{text-align:left;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:8px 12px;cursor:pointer;min-height:44px}
+.dlist button[aria-pressed=true]{border-color:var(--ink);background:var(--panel2)}
+.dlist small{display:block;color:var(--mute)}
+.journey{position:relative;height:300px}.journey svg{position:absolute;inset:0;width:100%;height:100%}
+.journey svg text{font-size:12.5px;fill:var(--ink)}
+.journey svg .m{fill:var(--mute);font-size:12px}
+.tagl{display:inline-flex;font-size:11.5px;padding:0 7px;border-radius:999px;border:1px solid var(--line);color:var(--mute);margin-left:4px;white-space:nowrap}
+.mlist{margin:0;padding-left:18px}.mlist li{margin:4px 0}
+@media(max-width:899px){.drugs{grid-template-columns:minmax(0,1fr)}.dlist{flex-direction:row;overflow-x:auto}.dlist button{flex:none;max-width:220px}}
+</style>
+<section class="view" id="v-drugs" aria-labelledby="h-drugs">
+  <div class="vhead"><div><h2 id="h-drugs">How drugs work, and where they get lost</h2><p>Follow each kind of treatment from the dose to the target. The numbers come from the simulator and are illustrative; statements carry their source or say what they rest on.</p></div></div>
+  <div class="drugs"><div class="dlist" id="dList"></div><div><div class="panel"><div id="dHead"></div><div class="journey"><svg id="dJourney" role="img" aria-label="Drug journey from dose to target"></svg></div><p class="small muted" id="dNote"></p></div><div style="height:14px"></div><div class="grid2"><div class="panel"><h3>How it works</h3><ul class="mlist" id="dHow"></ul></div><div class="panel"><h3>Where it fails, and what might fix it</h3><div id="dFail"></div></div></div></div></div>
+</section>
+
+<style>
+.fm td{vertical-align:top}
+.fm .st{font-size:11.5px;color:var(--mute);white-space:nowrap}
+</style>
+<section class="view" id="v-failure" aria-labelledby="h-failure">
+  <div class="vhead"><div><h2 id="h-failure">Why treatments fail, and possible fixes</h2><p>Ten failure modes, which treatments they hit, the evidence behind them, what you would observe, and fixes graded by how far they have been tested. Show me runs a simulation that reproduces the failure.</p></div></div>
+  <div class="scroll"><table class="stack fm" id="fmTbl"></table></div>
+</section>
+
+
+<style>
+.atlas{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:14px}
+.fig3d{position:relative;height:clamp(380px,64vh,760px);border-radius:8px;overflow:hidden;background:radial-gradient(120% 90% at 50% 30%,var(--panel2),var(--bg));border:1px solid var(--line)}
+.fig3d canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+.fig3d canvas:active{cursor:grabbing}
+.lbl{position:absolute;left:0;top:0;font-size:12.5px;padding:1px 7px;border-radius:4px;background:color-mix(in srgb,var(--bg) 78%,transparent);border:1px solid var(--line);white-space:nowrap;pointer-events:none;transform:translate(-50%,-130%)}
+.lbl.g{border-color:var(--gad);color:var(--gad)}.lbl.y{border-color:var(--gold);color:var(--gold)}.lbl.c{border-color:var(--csf);color:var(--csf)}
+.figbar{position:absolute;left:10px;right:10px;bottom:10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;pointer-events:none}
+.figbar>*{pointer-events:auto}
+.figbar .seg{display:flex;flex-wrap:wrap;gap:6px}
+.toggle{display:inline-flex;align-items:center;gap:6px;font-size:13px;padding:4px 10px;border-radius:6px;background:color-mix(in srgb,var(--bg) 82%,transparent);border:1px solid var(--line);cursor:pointer;min-height:34px}
+.toggle input{accent-color:var(--csf);width:16px;height:16px}
+.daytag{position:absolute;left:12px;top:10px;font-size:13px;display:flex;flex-direction:column;gap:4px;pointer-events:none}
+.daytag b{font-size:28px;font-weight:500;line-height:1}
+.layerbar{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.fig3d .btn{background:color-mix(in srgb,var(--bg) 82%,transparent)}
+@media(max-width:600px){.daytag b{font-size:20px}.daytag{font-size:12px}}
+.insp h3{margin-bottom:2px}
+.insp dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;margin:10px 0;font-size:13.5px}
+.insp dt{color:var(--mute)}.insp dd{margin:0}
+.regions{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.glowcard{margin-top:12px;border-left:3px solid var(--gad);padding:8px 12px;background:var(--panel2);border-radius:0 6px 6px 0;font-size:13.5px}
+@media(max-width:899px){.atlas{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="view" id="v-atlas" aria-labelledby="h-atlas">
+  <div class="vhead">
+    <div><h2 id="h-atlas">Where disease lives</h2><p>Drag to rotate, pinch or scroll to zoom, tap a structure to inspect it. Show the spread simulation playing on the anatomy, or the fictional FS-01 case.</p></div>
+    <div class="seg" role="group" aria-label="Atlas source" style="display:flex;gap:6px"><button class="btn sm" type="button" data-amode="spread" id="amSpread">Spread simulation</button><button class="btn sm" type="button" data-amode="fs01" id="amFs">FS-01 case</button></div>
+  </div>
+  <div class="atlas">
+    <div class="fig3d" id="atlasFig">
+      <div class="daytag"><span class="muted">Observation clock</span><b id="atDay">Day 56</b><span id="atNote" class="muted small"></span></div>
+      <div id="atLabels"></div>
+      <div class="figbar"><span></span><div class="seg"><button class="btn sm pri" type="button" id="atPlay">Play spread</button><button class="btn sm" type="button" data-cam="side">Side</button><button class="btn sm" type="button" data-cam="back">Back</button><button class="btn sm" type="button" data-cam="dep">Deposit</button></div></div>
+    </div>
+    <aside class="panel insp" id="atInsp" aria-live="polite"></aside>
+  </div>
+  <div class="seg layerbar" id="atLayers" role="group" aria-label="Layers"></div>
+</section>
+
+<style>
+.cellwrap{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:14px}
+.cohort{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:18px}
+.cohort .fig{position:relative;aspect-ratio:3/2;min-height:150px;margin-top:6px}
+.cohort svg{position:absolute;inset:0;width:100%;height:100%}
+.cohort circle{cursor:pointer}
+.cellpic{height:210px;position:relative}.cellpic svg{position:absolute;inset:0;width:100%;height:100%}
+@media(max-width:899px){.cellwrap{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="view" id="v-cell" aria-labelledby="h-cell">
+  <div class="vhead"><div><h2 id="h-cell">Cell inspector</h2><p>Each dot is a synthetic cell drawn from the cohort distribution implied by the focus model at the observation day. Tap one to see which features were measured, fitted or assumed.</p></div><span class="fict">Synthetic cells, FS-01</span></div>
+  <div class="cellwrap">
+    <div class="panel"><div class="cohort"><div><h3>Free-floating, lumbar CSF</h3><div class="fig"><svg id="cohA" role="img" aria-label="Free-floating cells"></svg></div></div><div><h3>Attached deposit, conus</h3><div class="fig"><svg id="cohB" role="img" aria-label="Deposit cells"></svg></div></div></div><p class="small muted" id="cohKey"></p></div>
+    <div class="panel"><div class="cellpic"><svg id="cellPic" role="img" aria-label="Selected synthetic cell"></svg></div><div id="cellInfo"></div></div>
+  </div>
+</section>
+
+<style>
+.tl{position:relative;height:340px}.tl svg{position:absolute;inset:0;width:100%;height:100%}
+.tl svg text{font-size:12.5px;fill:var(--ink);paint-order:stroke;stroke:var(--panel);stroke-width:4px}
+</style>
+<section class="view" id="v-history" aria-labelledby="h-history">
+  <div class="vhead"><div><h2 id="h-history">What has been tried</h2><p>Enrollment periods are bars, publications are dots, and arcs join records from one study family. A later paper from the same trial is not independent validation.</p></div><span class="pubd">Published cohorts</span></div>
+  <div class="panel"><div class="tl"><svg id="tlSvg" role="img" aria-label="Timeline of studies"></svg></div></div>
+  <div style="height:14px"></div>
+  <div class="panel"><h3>Failure catalog</h3><p class="small muted">Confirmed causes, explanations offered by investigators and explanations introduced by this assistant are kept apart.</p><div class="scroll"><table class="stack" id="failTbl"></table></div></div>
+</section>
+
+<style>
+.wb{display:grid;grid-template-columns:300px minmax(0,1fr);gap:14px}
+.ctl label{display:block;font-size:13px;color:var(--mute);margin-top:10px}
+.ctl .row{display:grid;grid-template-columns:minmax(0,1fr) 4.6em;gap:8px;align-items:center}
+.ctl output{font-family:"IBM Plex Mono",monospace;font-size:13px;text-align:right}
+.mods{display:flex;flex-wrap:wrap;gap:6px}
+.mods label{display:inline-flex;align-items:center;gap:6px;margin:0;color:var(--ink);font-size:13px;border:1px solid var(--line);border-radius:6px;padding:3px 8px;cursor:pointer;min-height:34px}
+.mods input{accent-color:var(--csf)}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:14px}
+.fig{position:relative;min-height:250px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.fig svg text{font-size:12px;fill:var(--mute)}
+.fig svg .lab{fill:var(--ink);paint-order:stroke;stroke:var(--panel);stroke-width:4px}
+.ln{fill:none;stroke-width:2}
+.k0{stroke:var(--mute)}.k1{stroke:var(--csf)}.k2{stroke:var(--m2)}.k3{stroke:var(--gold)}.k4{stroke:var(--m4)}.kA{stroke:var(--ink)}.kB{stroke:var(--gad)}
+.b0{fill:var(--mute)}.b1{fill:var(--csf)}.b2{fill:var(--m2)}.b3{fill:var(--gold)}.b4{fill:var(--m4)}
+.prog{height:4px;background:var(--line);border-radius:2px;overflow:hidden;margin-top:10px}.prog i{display:block;height:100%;width:0;background:var(--csf);transition:width .2s}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--mute);margin-top:6px}
+.legend svg{vertical-align:middle;margin-right:4px}
+.bars .r{display:grid;grid-template-columns:7.5em minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:13px;margin:3px 0}
+.bars .t{position:relative;height:14px;background:var(--panel2);border-radius:2px}
+.bars .t i{position:absolute;top:0;bottom:0;background:var(--csf)}
+.bars .t i.neg{background:var(--gad)}
+.bars .t::after{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;border-left:1px solid var(--mute)}
+.bars.one .t::after{display:none}
+.runs li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+.runs ul{list-style:none;margin:0;padding:0;max-height:300px;overflow:auto}
+.pin.on{background:var(--gold);color:var(--bg);border-color:var(--gold)}
+@media(max-width:899px){.wb{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="view" id="v-workbench" aria-labelledby="h-workbench">
+  <div class="vhead"><div><h2 id="h-workbench">Simulation workbench</h2><p id="wbFinding">Fitting the registered models to FS-01.</p></div><span class="fict">Fitted to fictional FS-01</span></div>
+  <div class="wb">
+    <div class="panel ctl" id="wbCtl">
+      <h3>Registered model <span class="mono muted" id="mVer"></span></h3>
+      <label>Models shown</label><div class="mods" id="modChecks"></div>
+      <label for="focus">Focus model, used for bands, sensitivity and the atlas</label>
+      <select id="focus" class="btn" style="width:100%"></select>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:12px"><button class="btn sm pri" id="bFit" type="button">Refit all</button><button class="btn sm" id="bChal" type="button">Challenge</button><button class="btn sm" id="bRidge" type="button">Ridge</button></div>
+      <div class="prog"><i id="prog"></i></div><p class="small muted" id="progTxt" style="margin:6px 0 0">Idle</p>
+      <h3 style="margin-top:16px">Scenario run</h3>
+      <p class="small muted" style="margin:4px 0">Change one assumption, register a run, pin two runs to compare.</p>
+      <div id="scnCtl"></div>
+      <div style="display:flex;gap:6px;margin-top:10px"><button class="btn sm pri" id="bRun" type="button">Register run</button><button class="btn sm" id="bReset" type="button">Reset to fit</button></div>
+    </div>
+    <div>
+      <div class="charts">
+        <div class="panel"><h3>Lumbar CSF malignant cells</h3><div class="fig"><svg id="chCyto" role="img" aria-label="CSF cell counts over time"></svg></div></div>
+        <div class="panel"><h3>Enhancing deposit diameter</h3><div class="fig"><svg id="chMri" role="img" aria-label="Deposit diameter over time"></svg></div></div>
+      </div>
+      <div class="legend" id="legend"></div>
+      <div style="height:14px"></div>
+      <div class="charts">
+        <div class="panel"><h3>Model comparison</h3><div class="scroll"><table id="fitTbl"></table></div><p class="small muted" id="fitNote"></p></div>
+        <div class="panel"><h3>Exposure and sensitivity ridge</h3><div class="fig" style="min-height:270px"><svg id="chRidge" role="img" aria-label="Likelihood surface"></svg></div><p class="small muted" id="ridgeNote"></p></div>
+      </div>
+      <div style="height:14px"></div>
+      <div class="charts">
+        <div class="panel"><h3>Drug exposure by compartment</h3><div class="fig"><svg id="chPk" role="img" aria-label="Concentrations over time"></svg></div><p class="small muted">Plasma is unbound. The deposit line is never observed: a CSF measurement alone cannot identify it.</p></div>
+        <div class="panel"><h3>What drives the horizon diameter</h3><div class="bars" id="tornado"></div><p class="small muted" id="tornNote"></p></div>
+      </div>
+      <div style="height:14px"></div>
+      <div class="charts">
+        <div class="panel"><h3>Release checks</h3><div id="checks"></div></div>
+        <div class="panel runs"><h3>Run registry</h3><ul id="runList"></ul></div>
+      </div>
+      <div style="height:14px"></div>
+      <div class="panel" id="cmpPanel"><h3>Pinned comparison</h3><div class="charts" style="margin-top:8px"><div class="fig"><svg id="chCmp" role="img" aria-label="Pinned runs"></svg></div><div id="cmpDiff"></div></div></div>
+    </div>
+  </div>
+</section>
+
+<style>
+.search{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.search input{flex:1 1 260px;min-height:42px;font-size:16px;padding:8px 12px;border:1px solid var(--line);border-radius:6px;background:var(--bg)}
+.src{border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin-bottom:10px;background:var(--panel)}
+.src header{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline}
+.src h3{font-size:15.5px;flex:1 1 300px}
+.src .meta{font-size:13px;color:var(--mute);margin:4px 0 8px}
+.src.hl{outline:2px solid var(--csf)}
+.chain{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:13px;margin:6px 0}
+.chain .arr{color:var(--mute)}
+.contra{border-left:3px solid var(--gad);padding:8px 12px;margin:10px 0;background:var(--panel2);border-radius:0 6px 6px 0;font-size:13.5px}
+.sealed{opacity:.45}
+</style>
+<section class="view" id="v-evidence" aria-labelledby="h-evidence">
+  <div class="vhead"><div><h2 id="h-evidence">Evidence notebook</h2><p>Lexical search with historical aliases, reranked by relevance, then by directness of evidence. Contrary evidence gets its own pass. Records after the literature clock are sealed.</p></div><span class="pubd">Published cohorts</span></div>
+  <form class="search" id="sForm"><input id="sQ" type="search" placeholder="Search: carcinomatous meningitis CSF exposure" aria-label="Search evidence"><button class="btn pri" type="submit">Search</button></form>
+  <div id="sOut"></div>
+</section>
+
+<style>
+.ax{display:inline-flex;gap:2px;vertical-align:middle}
+.axg{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;align-items:center;font-size:12.5px;min-width:250px}
+.axg .why{grid-column:1/-1;color:var(--mute);margin-bottom:5px}
+#hTbl td:first-child{min-width:200px}
+.ax i{width:9px;height:9px;border-radius:50%;border:1px solid var(--mute)}
+.ax i.on{background:var(--ink);border-color:var(--ink)}
+</style>
+<section class="view" id="v-hypotheses" aria-labelledby="h-hypotheses">
+  <div class="vhead"><div><h2 id="h-hypotheses">Hypothesis ledger</h2><p>Five axes stay separate so a promising but weakly evidenced idea remains visible. Nothing here is a probability of cure.</p></div>
+  <label class="small muted">Sort by <select id="hSort" class="btn sm"></select></label></div>
+  <div class="scroll"><table class="stack" id="hTbl"></table></div>
+</section>
+
+<style>
+.voi .r{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr) 4.2em repeat(3,4.6em);gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+.voi .t{height:16px;background:var(--panel2);border-radius:2px;position:relative}.voi .t i{position:absolute;left:0;top:0;bottom:0;background:var(--csf);border-radius:2px}
+.lvl{display:inline-flex;gap:2px}.lvl i{width:8px;height:12px;background:var(--line);border-radius:1px}.lvl i.on{background:var(--ink)}
+@media(max-width:700px){.voi .r{grid-template-columns:minmax(0,1fr) 4.2em;row-gap:4px}.voi .r .t{grid-column:1/-1;order:3}.voi .r .ax3{grid-column:1/-1;order:4;display:flex;gap:14px}}
+</style>
+<section class="view" id="v-measure" aria-labelledby="h-measure">
+  <div class="vhead"><div><h2 id="h-measure">Next observation</h2><p id="voiFinding">Expected reduction in uncertainty about which model is true, for one more measurement at day 84.</p></div>
+  <label class="small muted">Prior over models <select id="prior" class="btn sm"><option value="fit">Fit-weighted (Akaike)</option><option value="uni">Uniform</option><option value="skep">Exposure-skeptic</option></select></label></div>
+  <div class="panel voi" id="voiBox"></div>
+  <div style="height:14px"></div>
+  <div class="grid2"><div class="panel"><h3>Does the ranking survive the prior?</h3><div class="scroll"><table id="voiShift"></table></div></div><div class="panel"><h3>Predicted values by model</h3><div class="scroll"><table id="voiPred"></table></div></div></div>
+  <p class="small muted">Cost, feasibility and burden are separate ordinal axes and are never folded into the information score. Whether any collection is appropriate is a decision for the researchers and clinicians involved.</p>
+</section>
+
+<style>
+.gate{display:grid;grid-template-columns:2em minmax(0,1fr) auto;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+.gate b{font-weight:500}
+</style>
+<section class="view" id="v-coverage" aria-labelledby="h-coverage">
+  <div class="vhead"><div><h2 id="h-coverage">Coverage and release gates</h2><p>What is indexed, what failed, and how far each milestone has progressed. Universal coverage is unattainable, so gaps are listed rather than hidden.</p></div></div>
+  <div class="grid2"><div class="panel"><h3>Indexed collections</h3><div class="scroll"><table class="stack" id="covTbl"></table></div></div><div class="panel"><h3>Release gates</h3><div id="gates"></div></div></div>
+  <div style="height:14px"></div>
+  <div class="panel"><h3>Parameter registry</h3><p class="small muted">Every parameter with units, compartment, provenance and plausible range.</p><div class="scroll"><table id="parTbl"></table></div></div>
+</section>
+</main>
+
+<style>
+.asst{display:flex;flex-direction:column;border-left:1px solid var(--line);background:var(--panel);min-height:0}
+.asst header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 14px;border-bottom:1px solid var(--line)}
+.asst header h2{font-size:16px}
+.eng{font-size:12px;color:var(--mute);display:flex;align-items:center;gap:6px}
+.eng i{width:8px;height:8px;border-radius:50%;background:var(--mute)}.eng.on i{background:var(--ok)}
+.log{flex:1;overflow:auto;padding:12px 14px;display:flex;flex-direction:column;gap:10px;min-height:0}
+.msg{font-size:14px;line-height:1.5}
+.msg.u{align-self:flex-end;background:var(--ink);color:var(--bg);padding:8px 12px;border-radius:12px 12px 2px 12px;max-width:90%}
+.msg.a p{margin:0 0 8px}.msg.a ul{margin:0 0 8px;padding-left:18px}
+.tool{border:1px solid var(--line);border-radius:6px;background:var(--bg);font-size:12.5px}
+.tool summary{cursor:pointer;padding:6px 10px;display:flex;gap:8px;align-items:center;list-style:none}
+.tool summary::-webkit-details-marker{display:none}
+.tool summary b{font-family:"IBM Plex Mono",monospace;font-weight:500;color:var(--csf)}
+.tool pre{margin:0;padding:8px 10px;border-top:1px solid var(--line);font-size:12px;max-height:200px}
+.sugg{display:flex;gap:6px;overflow-x:auto;padding:8px 14px 0;scrollbar-width:none}
+.sugg button{flex:none;font-size:12.5px;border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:5px 11px;cursor:pointer;min-height:32px}
+.ask{display:flex;gap:8px;padding:10px 14px 14px}
+.ask textarea{flex:1;resize:none;min-height:44px;max-height:120px;font-size:16px;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.scrim{display:none}
+@media(max-width:1099px){
+ .asst{position:fixed;inset:auto 0 0 0;height:min(82svh,720px);z-index:30;border:0;border-top:1px solid var(--line);border-radius:14px 14px 0 0;transform:translateY(calc(100% + 60px));transition:transform .25s;box-shadow:0 -10px 40px rgb(0 0 0/.25)}
+ .asst.open{transform:none}
+ .scrim.open{display:block;position:fixed;inset:0;background:rgb(0 0 0/.35);z-index:29}
+}
+</style>
+<div class="scrim" id="scrim"></div>
+<aside class="asst" id="asst" aria-label="Research assistant">
+  <header><div><h2>Research assistant</h2><div class="eng" id="eng"><i></i><span>Local reasoning engine</span></div></div><button class="btn sm" id="bClose" type="button" aria-label="Close assistant">Close</button></header>
+  <div class="log" id="log" aria-live="polite"></div>
+  <div class="sugg" id="sugg"></div>
+  <form class="ask" id="askForm"><textarea id="askQ" rows="1" placeholder="Ask about the evidence, the anatomy or the models" aria-label="Message"></textarea><button class="btn pri" type="submit">Send</button></form>
+</aside>
+</div>
+
+<style>
+dialog{border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);width:min(760px,94vw);padding:0}
+dialog::backdrop{background:rgb(0 0 0/.45)}
+dialog header{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line)}
+dialog pre{margin:0;padding:12px 16px;max-height:60vh;font-size:12px;background:var(--panel)}
+</style>
+<dialog id="dlg"><header><h2 style="font-size:17px">Investigation export</h2><div style="display:flex;gap:6px"><button class="btn sm pri" id="bCopy" type="button">Copy JSON</button><button class="btn sm" id="bDlgClose" type="button">Close</button></div></header><p class="small muted" style="margin:10px 16px">Versions, seed, clocks, observations, fits, runs, sources and assumptions. Paste it into a clean environment to replay every run.</p><pre id="expPre"></pre></dialog>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+/*@MODEL@*/
+/*@DATA@*/
+/*@SPREAD@*/
+/*@CONTENT@*/
+/*@SPUI@*/
+/*@APP@*/
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+{
+  "name": "lmd-research-observatory",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Interactive research workstation for leptomeningeal disease: spread-and-treat simulation, drug journeys, failure modes, 3D atlas, model fitting and an evidence notebook.",
+  "scripts": {
+    "build": "python3 build.py",
+    "test": "node tests/engine.test.js"
+  }
+}
