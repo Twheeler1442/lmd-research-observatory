@@ -1,5 +1,11 @@
 # LMD Research Observatory
 
+<p>
+<a href="https://twheeler1442.github.io/lmd-research-observatory/"><img alt="Open the LMD Research Observatory in your browser" src="https://img.shields.io/badge/%E2%96%B6%20Open%20in%20browser-1A355E?style=for-the-badge&logo=googlechrome&logoColor=white"></a>
+<a href="https://github.com/Twheeler1442/lmd-research-observatory/archive/refs/heads/main.zip"><img alt="Download the LMD Research Observatory" src="https://img.shields.io/badge/Download%20and%20run%20offline-BF8400?style=for-the-badge&logo=github&logoColor=white"></a>
+<a href="#build-and-test"><img alt="Build the LMD Research Observatory from source" src="https://img.shields.io/badge/Run%20from%20source-576674?style=for-the-badge&logo=python&logoColor=white"></a>
+</p>
+
 An interactive research workstation for **leptomeningeal disease (LMD)**: cancer that spreads into the cerebrospinal fluid (CSF) and the membranes around the brain and spine. It simulates disease spreading along the neuraxis, shows how each kind of treatment travels from dose to target, explains why treatments fail, and tests possible fixes, with every published claim traceable to its source.
 
 ![Spread and treat](docs/screenshots/spread-and-treat.jpg)
@@ -28,7 +34,13 @@ An interactive research workstation for **leptomeningeal disease (LMD)**: cancer
 
 ## Run it
 
-Open `index.html` in a browser. It is one self-contained file; it loads Three.js r128 from cdnjs and IBM Plex from Google Fonts. To host it, enable GitHub Pages on the `main` branch, root folder.
+| Where | How |
+|---|---|
+| **In your browser** | [twheeler1442.github.io/lmd-research-observatory](https://twheeler1442.github.io/lmd-research-observatory/) |
+| **On your own device** | [Download the zip](https://github.com/Twheeler1442/lmd-research-observatory/archive/refs/heads/main.zip), unzip it and double-click `index.html`. Everything runs locally in the browser; the 3D atlas and fonts load Three.js r128 and IBM Plex from a CDN, so they need a connection the first time. |
+| **From source** | `python3 build.py` assembles `index.html` from `src/` (see below). |
+
+It is one self-contained file served straight from the `main` branch by GitHub Pages.
 
 ## Build and test
 
